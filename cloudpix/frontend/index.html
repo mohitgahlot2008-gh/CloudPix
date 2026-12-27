@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CloudPix</title>
+<style>
+  :root { --sky1:#6f8cff; --sky2:#b9a3ff; --sky3:#ffd3c2; --card:rgba(255,255,255,.86); --solid:#fff; --ink:#1d1b4b; --muted:#565480; --line:#d9d6f3; --accent:#5b3df5; --hot:#ff5d8f; --ok:#0f8a5f; --bad:#b4123c; }
+  @media (prefers-color-scheme: dark) {
+    :root { --sky1:#0b1030; --sky2:#241a52; --sky3:#4a2350; --card:rgba(24,24,54,.86); --solid:#20204a; --ink:#f2f0ff; --muted:#b5b2dc; --line:#3b3970; --accent:#a996ff; --hot:#ff7aa5; --ok:#5fe0ae; --bad:#ff9ab0; }
+  }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; min-height:100vh; padding:40px 16px; color:var(--ink); font:16px/1.5 "Trebuchet MS",system-ui,sans-serif; background:linear-gradient(165deg,var(--sky1),var(--sky2) 50%,var(--sky3)); overflow-x:hidden; }
+  main { position:relative; max-width:760px; margin:0 auto; }
+  .cloud { position:fixed; width:220px; height:64px; border-radius:64px; background:#fff; opacity:.28; filter:blur(2px); animation:drift 60s linear infinite; pointer-events:none; }
+  .cloud::before { content:""; position:absolute; left:45px; top:-38px; width:100px; height:100px; border-radius:50%; background:inherit; }
+  .c1 { top:8%; } .c2 { top:46%; animation-duration:90s; animation-delay:-40s; scale:.7; } .c3 { top:80%; animation-duration:75s; animation-delay:-15s; }
+  @keyframes drift { from { left:-260px; } to { left:100vw; } }
+  header { text-align:center; margin-bottom:24px; color:#fff; text-shadow:0 2px 12px rgba(30,20,90,.45); }
+  h1 { margin:0; font-size:clamp(3rem,11vw,5rem); line-height:1.05; letter-spacing:-.03em; }
+  header p { margin:8px 0 0; font-size:1.1rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:24px; padding:22px; margin-bottom:18px; box-shadow:0 18px 40px rgba(29,27,75,.18); }
+  #drop { display:block; border:3px dashed var(--line); border-radius:18px; padding:36px 16px; text-align:center; cursor:pointer; transition:transform .2s,border-color .2s; }
+  #drop:hover, #drop.over, #drop:focus-within { border-color:var(--accent); transform:translateY(-3px); }
+  #file { position:absolute; opacity:0; width:1px; height:1px; }
+  #drop svg { width:92px; color:var(--accent); animation:float 3s ease-in-out infinite; }
+  @keyframes float { 50% { transform:translateY(-8px); } }
+  .pick { display:inline-block; margin:10px 0 6px; padding:12px 26px; border-radius:99px; background:linear-gradient(90deg,#5b3df5,#d6336c); color:#fff; font-weight:700; font-size:1.05rem; }
+  .hint { display:block; color:var(--muted); font-size:.92rem; }
+  ol { display:flex; gap:8px; list-style:none; margin:18px 0 0; padding:0; }
+  ol li { flex:1; border-top:6px solid var(--line); border-radius:4px; padding-top:6px; font-size:.85rem; text-align:center; color:var(--muted); }
+  ol li.now { border-color:var(--hot); color:var(--ink); font-weight:700; animation:pulse 1s ease-in-out infinite; }
+  ol li.done { border-color:var(--ok); color:var(--ink); }
+  @keyframes pulse { 50% { opacity:.5; } }
+  #status { margin:12px 0 0; min-height:1.5em; text-align:center; }
+  #status.error { color:var(--bad); font-weight:700; }
+  #saved { margin:0 0 18px; text-align:center; font-size:1.5rem; font-weight:700; }
+  .pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:22px; }
+  figure { margin:0; padding:12px 12px 16px; background:#fff; color:#1d1b4b; border-radius:6px; box-shadow:0 10px 24px rgba(0,0,0,.25); rotate:-2deg; }
+  figure + figure { rotate:2deg; }
+  figure img { display:block; width:100%; height:240px; object-fit:contain; background:#eceafa; }
+  figcaption { margin-top:10px; text-align:center; font-size:.9rem; overflow-wrap:anywhere; }
+  figcaption b { display:block; font-size:1.05rem; }
+  .develop { animation:develop 1.8s ease-out; }
+  @keyframes develop { from { filter:blur(14px) sepia(1) brightness(1.6); } }
+  .button { display:block; width:max-content; margin:22px auto 0; padding:12px 26px; border-radius:99px; background:var(--accent); color:var(--solid); text-decoration:none; font-weight:700; }
+  h2 { margin:0 0 4px; font-size:1.2rem; }
+  #roll { display:flex; gap:12px; overflow-x:auto; padding:10px 2px; }
+  #roll a { flex:none; }
+  #roll img { display:block; width:96px; height:96px; object-fit:cover; border:5px solid #fff; border-radius:6px; box-shadow:0 4px 10px rgba(0,0,0,.25); }
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation:none !important; transition:none !important; } .cloud { display:none; } }
+</style>
+</head>
+<body>
+<div class="cloud c1" aria-hidden="true"></div>
+<div class="cloud c2" aria-hidden="true"></div>
+<div class="cloud c3" aria-hidden="true"></div>
+<main>
+  <header>
+    <h1>CloudPix</h1>
+    <p>Send a big photo to the cloud. Catch a tiny one.</p>
+  </header>
+
+  <section class="card">
+    <label id="drop">
+      <input type="file" id="file" accept=".jpg,.jpeg,.png,.webp,.pdf">
+      <svg viewBox="0 0 64 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M18 40H15a11 11 0 0 1-1-22 17 17 0 0 1 33-4 13 13 0 0 1 3 26h-4"/>
+        <path d="M32 44V24m-8 8 8-8 8 8"/>
+      </svg><br>
+      <span class="pick">Choose a file</span>
+      <span class="hint">or drop it here. JPG, PNG, WEBP or PDF, up to 10 MB.</span>
+    </label>
+    <ol id="steps" aria-hidden="true"><li>1. Get a link</li><li>2. Fly to S3</li><li>3. Lambda shrinks</li></ol>
+    <p id="status" role="status"></p>
+  </section>
+
+  <section class="card" id="result" hidden>
+    <p id="saved"></p>
+    <div class="pair">
+      <figure><img id="before" alt="Original image"><figcaption><b>Original</b><span id="beforeText"></span></figcaption></figure>
+      <figure><img id="after" alt="Thumbnail made by CloudPix"><figcaption><b>Thumbnail</b><span id="afterText"></span></figcaption></figure>
+    </div>
+    <a class="button" id="download">Download thumbnail</a>
+  </section>
+
+  <section class="card" id="history" hidden>
+    <h2>Your film roll</h2>
+    <span class="hint">This visit only. Click a picture within 15 minutes to download it.</span>
+    <div id="roll"></div>
+  </section>
+</main>
+<script>
+// Fill in these two lines. Anyone who can open the page can read them.
+const API_URL = "PASTE-YOUR-FUNCTION-URL-HERE";
+const PASSCODE = "PASTE-YOUR-PASSCODE-HERE";
+
+const $ = id => document.getElementById(id);
+const MAX_BYTES = 10 * 1024 * 1024;
+let busy = false;
+
+const size = bytes => bytes >= 1048576 ? (bytes / 1048576).toFixed(2) + " MB" : Math.max(1, Math.round(bytes / 1024)) + " KB";
+
+function say(text, isError = false) {
+  $("status").textContent = text;
+  $("status").className = isError ? "error" : "";
+}
+
+// Steps before `current` are done; `current` is running. -1 clears them.
+function step(current) {
+  [...$("steps").children].forEach((li, i) => {
+    li.className = i < current ? "done" : i === current ? "now" : "";
+  });
+}
+
+async function callApi(payload) {
+  let response;
+  try {
+    response = await fetch(API_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...payload, passcode: PASSCODE })
+    });
+  } catch {
+    throw new Error("Cannot reach the API. Check the Function URL and its CORS settings.");
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `API error ${response.status}. Check the cloudpix-api logs.`);
+  return data;
+}
+
+async function handle(file) {
+  if (!file || busy) return;
+  if (!/\.(jpe?g|png|webp|pdf)$/i.test(file.name)) return say("Use a JPG, PNG, WEBP or PDF file.", true);
+  if (file.size > MAX_BYTES) return say("That file is larger than 10 MB.", true);
+
+  busy = true;
+  $("result").hidden = true;
+  try {
+    step(0);
+    say("Preparing upload...");
+    const { upload, thumbnailKey } = await callApi({ action: "upload", filename: file.name });
+
+    step(1);
+    say("Your file is flying to the cloud...");
+    const form = new FormData();
+    Object.entries(upload.fields).forEach(([name, value]) => form.append(name, value));
+    form.append("file", file); // S3 requires the file to be the last field
+    let sent;
+    try {
+      sent = await fetch(upload.url, { method: "POST", body: form });
+    } catch {
+      throw new Error("Upload blocked. Check the CORS settings on the uploads bucket.");
+    }
+    if (!sent.ok) throw new Error(`S3 refused the upload (${sent.status}).`);
+
+    step(2);
+    say("Lambda is shrinking it...");
+    for (let attempt = 0; attempt < 30; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      const result = await callApi({ action: "status", key: thumbnailKey });
+      if (result.ready) return show(file, result);
+    }
+    throw new Error("No thumbnail after 45 seconds. Check the cloudpix-resize logs in CloudWatch.");
+  } catch (error) {
+    step(-1);
+    say(error.message, true);
+  } finally {
+    busy = false;
+    $("file").value = "";
+  }
+}
+
+function show(file, result) {
+  if ($("before").src) URL.revokeObjectURL($("before").src);
+  const isPdf = /\.pdf$/i.test(file.name);
+  $("before").parentElement.hidden = isPdf; // a PDF cannot be shown as a picture
+  if (isPdf) $("before").removeAttribute("src");
+  else $("before").src = URL.createObjectURL(file);
+  $("beforeText").textContent = `${file.name}, ${size(file.size)}`;
+
+  const after = $("after");
+  after.classList.remove("develop");
+  after.src = result.viewUrl;
+  void after.offsetWidth; // restarts the developing animation
+  after.classList.add("develop");
+  $("afterText").textContent = `${result.name}, ${size(result.size)}`;
+
+  const percent = Math.floor((1 - result.size / file.size) * 100);
+  $("saved").textContent = percent > 0 ? `${percent}% lighter!` : "Your thumbnail is here!";
+  $("download").href = result.downloadUrl;
+  $("result").hidden = false;
+
+  const link = document.createElement("a");
+  link.href = result.downloadUrl;
+  const small = document.createElement("img");
+  small.src = result.viewUrl;
+  small.alt = `Download ${result.name}`;
+  link.append(small);
+  $("roll").prepend(link);
+  $("history").hidden = false;
+
+  step(3);
+  say("Done. Your thumbnail is ready.");
+}
+
+$("file").addEventListener("change", e => handle(e.target.files[0]));
+for (const type of ["dragover", "dragleave", "drop"]) {
+  $("drop").addEventListener(type, e => {
+    e.preventDefault();
+    $("drop").classList.toggle("over", type === "dragover");
+    if (type === "drop") handle(e.dataTransfer.files[0]);
+  });
+}
+</script>
+</body>
+</html>
